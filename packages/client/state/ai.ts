@@ -103,9 +103,48 @@ export interface AIMessage {
 }
 
 /**
- * Current conversation messages
+ * Conversation session
  */
-export const aiMessages = ref<AIMessage[]>([])
+export interface AIConversation {
+  id: string
+  title: string
+  messages: AIMessage[]
+  createdAt: number
+  updatedAt: number
+}
+
+/**
+ * Stored conversation history (LRU cache style, max 50 conversations)
+ */
+const MAX_CONVERSATIONS = 50
+
+export const conversationHistory = useLocalStorage<AIConversation[]>('slidev-ai-conversations', [])
+
+/**
+ * Current active conversation ID
+ */
+export const activeConversationId = ref<string | null>(null)
+
+/**
+ * Current conversation messages (computed from active conversation)
+ */
+export const aiMessages = computed<AIMessage[]>({
+  get: () => {
+    if (!activeConversationId.value)
+      return []
+    const conv = conversationHistory.value.find(c => c.id === activeConversationId.value)
+    return conv?.messages || []
+  },
+  set: (messages) => {
+    if (!activeConversationId.value)
+      return
+    const conv = conversationHistory.value.find(c => c.id === activeConversationId.value)
+    if (conv) {
+      conv.messages = messages
+      conv.updatedAt = Date.now()
+    }
+  },
+})
 
 /**
  * AI loading state
@@ -128,55 +167,173 @@ export const showAIConfigDialog = ref(false)
 export const streamingResponse = shallowRef<string>('')
 
 /**
- * Generate unique message ID
+ * Generate unique ID
  */
-function generateMessageId(): string {
-  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+function generateId(prefix: string = 'id'): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
 /**
- * Add a user message
+ * Create a new conversation
+ */
+export function createConversation(title?: string): AIConversation {
+  const conversation: AIConversation = {
+    id: generateId('conv'),
+    title: title || `Chat ${new Date().toLocaleString()}`,
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  }
+
+  // Add to history (at the beginning for recent first)
+  conversationHistory.value.unshift(conversation)
+
+  // Trim to max conversations
+  if (conversationHistory.value.length > MAX_CONVERSATIONS) {
+    conversationHistory.value = conversationHistory.value.slice(0, MAX_CONVERSATIONS)
+  }
+
+  // Set as active
+  activeConversationId.value = conversation.id
+
+  return conversation
+}
+
+/**
+ * Switch to a conversation
+ */
+export function switchConversation(conversationId: string): void {
+  const conv = conversationHistory.value.find(c => c.id === conversationId)
+  if (conv) {
+    activeConversationId.value = conversationId
+    // Move to front (most recent)
+    const index = conversationHistory.value.indexOf(conv)
+    if (index > 0) {
+      conversationHistory.value.splice(index, 1)
+      conversationHistory.value.unshift(conv)
+    }
+  }
+}
+
+/**
+ * Delete a conversation
+ */
+export function deleteConversation(conversationId: string): void {
+  const index = conversationHistory.value.findIndex(c => c.id === conversationId)
+  if (index !== -1) {
+    conversationHistory.value.splice(index, 1)
+    // If deleted active conversation, switch to first or create new
+    if (activeConversationId.value === conversationId) {
+      if (conversationHistory.value.length > 0) {
+        activeConversationId.value = conversationHistory.value[0].id
+      }
+      else {
+        activeConversationId.value = null
+      }
+    }
+  }
+}
+
+/**
+ * Get current active conversation
+ */
+export const activeConversation = computed(() => {
+  if (!activeConversationId.value)
+    return null
+  return conversationHistory.value.find(c => c.id === activeConversationId.value) || null
+})
+
+/**
+ * Ensure there's an active conversation
+ */
+export function ensureActiveConversation(): AIConversation {
+  if (!activeConversationId.value || !activeConversation.value) {
+    return createConversation()
+  }
+  return activeConversation.value
+}
+
+/**
+ * Add a user message to current conversation
  */
 export function addUserMessage(content: string): AIMessage {
+  ensureActiveConversation()
+
   const message: AIMessage = {
-    id: generateMessageId(),
+    id: generateId('msg'),
     role: 'user',
     content,
     timestamp: Date.now(),
   }
-  aiMessages.value.push(message)
+
+  const conv = activeConversation.value
+  if (conv) {
+    conv.messages.push(message)
+    conv.updatedAt = Date.now()
+    // Update title from first user message if default
+    if (conv.messages.filter(m => m.role === 'user').length === 1) {
+      conv.title = content.slice(0, 50) + (content.length > 50 ? '...' : '')
+    }
+  }
+
   return message
 }
 
 /**
- * Add an assistant message
+ * Add an assistant message to current conversation
  */
 export function addAssistantMessage(content: string): AIMessage {
+  ensureActiveConversation()
+
   const message: AIMessage = {
-    id: generateMessageId(),
+    id: generateId('msg'),
     role: 'assistant',
     content,
     timestamp: Date.now(),
   }
-  aiMessages.value.push(message)
+
+  const conv = activeConversation.value
+  if (conv) {
+    conv.messages.push(message)
+    conv.updatedAt = Date.now()
+  }
+
   return message
 }
 
 /**
- * Update the last assistant message
+ * Update the last assistant message in current conversation
  */
 export function updateLastAssistantMessage(content: string): void {
-  const lastMessage = aiMessages.value[aiMessages.value.length - 1]
+  const conv = activeConversation.value
+  if (!conv)
+    return
+
+  const lastMessage = conv.messages[conv.messages.length - 1]
   if (lastMessage && lastMessage.role === 'assistant') {
     lastMessage.content = content
+    conv.updatedAt = Date.now()
   }
 }
 
 /**
- * Clear all messages
+ * Clear current conversation messages
  */
 export function clearAIMessages(): void {
-  aiMessages.value = []
+  const conv = activeConversation.value
+  if (conv) {
+    conv.messages = []
+    conv.updatedAt = Date.now()
+  }
+  streamingResponse.value = ''
+}
+
+/**
+ * Clear all conversation history
+ */
+export function clearAllConversations(): void {
+  conversationHistory.value = []
+  activeConversationId.value = null
   streamingResponse.value = ''
 }
 

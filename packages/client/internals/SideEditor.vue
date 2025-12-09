@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useNav } from '../composables/useNav'
 import { useDynamicSlideInfo } from '../composables/useSlideInfo'
 import { activeElement, editorHeight, editorWidth, isInputting, showEditor, isEditorVertical as vertical } from '../state'
-import { aiPanelRatio, showAIConfigDialog } from '../state/ai'
+import { aiPanelRatio } from '../state/ai'
 import AIChatPanel from './AIChatPanel.vue'
 import AIConfigDialog from './AIConfigDialog.vue'
 import IconButton from './IconButton.vue'
@@ -198,9 +198,6 @@ function applyAIContent(newContent: string) {
         {{ tab === 'content' ? 'Slide' : 'Notes' }}
       </span>
       <div class="flex-auto" />
-      <IconButton title="AI Settings" @click="showAIConfigDialog = true">
-        <div class="i-carbon:machine-learning-model" />
-      </IconButton>
       <template v-if="resize">
         <IconButton v-if="vertical" title="Dock to right" @click="vertical = false">
           <div class="i-carbon:open-panel-right" />

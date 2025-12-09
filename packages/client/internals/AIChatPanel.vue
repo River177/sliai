@@ -4,15 +4,19 @@ import { nextTick, ref, watch } from 'vue'
 import { useNav } from '../composables/useNav'
 import { useDynamicSlideInfo } from '../composables/useSlideInfo'
 import {
+  activeConversation,
   addAssistantMessage,
   addUserMessage,
   aiConfig,
   aiLoading,
   aiMessages,
-  clearAIMessages,
+  conversationHistory,
+  createConversation,
+  deleteConversation,
   isAIConfigured,
   showAIConfigDialog,
   streamingResponse,
+  switchConversation,
 } from '../state/ai'
 import IconButton from './IconButton.vue'
 
@@ -25,6 +29,7 @@ const { info } = useDynamicSlideInfo(currentSlideNo)
 
 const inputMessage = ref('')
 const messagesContainer = ref<HTMLDivElement>()
+const showHistory = ref(false)
 
 // 自动滚动到底部
 function scrollToBottom() {
@@ -172,17 +177,59 @@ function handleKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="flex flex-col h-full">
+  <div class="flex flex-col h-full relative">
     <!-- Header -->
     <div class="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
-      <span class="font-medium">AI Assistant</span>
+      <div class="flex items-center gap-2">
+        <IconButton title="Chat History" @click="showHistory = !showHistory">
+          <div class="i-carbon:recently-viewed" />
+        </IconButton>
+        <span class="font-medium text-sm truncate max-w-32">
+          {{ activeConversation?.title || 'New Chat' }}
+        </span>
+      </div>
       <div class="flex items-center gap-1">
-        <IconButton title="Configure AI" @click="showAIConfigDialog = true">
+        <IconButton title="New Chat" @click="createConversation()">
+          <div class="i-carbon:add" />
+        </IconButton>
+        <IconButton title="Settings" @click="showAIConfigDialog = true">
           <div class="i-carbon:settings" />
         </IconButton>
-        <IconButton title="Clear chat" @click="clearAIMessages">
-          <div class="i-carbon:trash-can" />
+      </div>
+    </div>
+
+    <!-- History Sidebar -->
+    <div
+      v-if="showHistory"
+      class="absolute top-12 left-0 bottom-0 w-56 bg-main border-r border-gray-200 dark:border-gray-700 z-10 flex flex-col"
+    >
+      <div class="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+        <span class="text-sm font-medium">History</span>
+        <IconButton title="Close" @click="showHistory = false">
+          <div class="i-carbon:close" />
         </IconButton>
+      </div>
+      <div class="flex-1 overflow-y-auto">
+        <div
+          v-for="conv in conversationHistory"
+          :key="conv.id"
+          class="group flex items-center gap-2 px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+          :class="{ 'bg-gray-100 dark:bg-gray-800': conv.id === activeConversation?.id }"
+          @click="switchConversation(conv.id); showHistory = false"
+        >
+          <div class="i-carbon:chat text-gray-400 flex-shrink-0" />
+          <span class="flex-1 text-sm truncate">{{ conv.title }}</span>
+          <IconButton
+            title="Delete"
+            class="opacity-0 group-hover:opacity-100"
+            @click.stop="deleteConversation(conv.id)"
+          >
+            <div class="i-carbon:trash-can text-xs" />
+          </IconButton>
+        </div>
+        <div v-if="conversationHistory.length === 0" class="px-3 py-4 text-center text-gray-400 text-sm">
+          No conversations yet
+        </div>
       </div>
     </div>
 
