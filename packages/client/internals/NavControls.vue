@@ -6,7 +6,9 @@ import { useNav } from '../composables/useNav'
 import { configs } from '../env'
 import { isColorSchemaConfigured, isDark, toggleDark } from '../logic/dark'
 import { activeElement, breakpoints, fullscreen, hasViewerCssFilter, presenterLayout, showEditor, showInfoDialog, showPresenterCursor, toggleOverview, togglePresenterLayout } from '../state'
+import { showAIConfigDialog } from '../state/ai'
 import { downloadPDF } from '../utils'
+import AIConfigDialog from './AIConfigDialog.vue'
 import IconButton from './IconButton.vue'
 import MenuButton from './MenuButton.vue'
 import Settings from './Settings.vue'
@@ -131,6 +133,15 @@ if (__SLIDEV_FEATURE_RECORD__)
         >
           <div class="i-carbon:text-annotation-toggle" />
         </IconButton>
+
+        <IconButton
+          v-if="__DEV__ && __SLIDEV_FEATURE_EDITOR__"
+          title="AI Settings"
+          class="lt-md:hidden"
+          @click="showAIConfigDialog = true"
+        >
+          <div class="i-carbon:machine-learning-model" />
+        </IconButton>
       </template>
 
       <template v-if="!__DEV__">
@@ -185,5 +196,8 @@ if (__SLIDEV_FEATURE_RECORD__)
 
       <CustomNavControls />
     </div>
+
+    <!-- AI Config Dialog -->
+    <AIConfigDialog />
   </nav>
 </template>

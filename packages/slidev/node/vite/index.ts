@@ -1,6 +1,7 @@
 import type { ResolvedSlidevOptions, SlidevPluginOptions, SlidevServerOptions } from '@slidev/types'
 import type { PluginOption } from 'vite'
 import setupVitePlugins from '../setups/vite-plugins'
+import { createAIPlugin } from './ai'
 import { createVueCompilerFlagsPlugin } from './compilerFlagsVue'
 import { createComponentsPlugin } from './components'
 import { createContextInjectionPlugin } from './contextInjection'
@@ -44,6 +45,7 @@ export function ViteSlidevPlugin(
     createStaticCopyPlugin(options, pluginOptions),
     createInspectPlugin(options, pluginOptions),
     createPatchMonacoSourceMapPlugin(),
+    createAIPlugin(options),
 
     setupVitePlugins(options),
   ])
