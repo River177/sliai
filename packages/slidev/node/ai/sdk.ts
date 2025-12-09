@@ -99,7 +99,7 @@ function normalizeBaseURL(url: string): string {
     .replace(/\/chat\/completions\/?$/, '')
     .replace(/\/v1\/?$/, '')
     .replace(/\/$/, '')
-  console.log('[AI SDK] Normalized URL:', url, '->', normalized)
+  // Normalized URL: url -> normalized
   return normalized
 }
 
@@ -531,11 +531,11 @@ export async function* streamChat(options: ChatOptions): AsyncGenerator<StreamEv
   let stepCount = 0
 
   try {
-    console.log('[AI SDK] Starting stream, provider:', config.provider, 'endpoint:', endpoint)
+    // Starting stream with provider and endpoint
 
     while (stepCount < maxSteps) {
       stepCount++
-      console.log(`[AI SDK] Step ${stepCount}/${maxSteps}`)
+      // Step ${stepCount}/${maxSteps}
 
       // Make API request
       const requestBody = {
@@ -546,7 +546,7 @@ export async function* streamChat(options: ChatOptions): AsyncGenerator<StreamEv
         temperature,
       }
 
-      console.log('[AI SDK] Request body:', JSON.stringify(requestBody, null, 2).slice(0, 500))
+      // Request body prepared
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -642,17 +642,16 @@ export async function* streamChat(options: ChatOptions): AsyncGenerator<StreamEv
         }
       }
 
-      // Debug log
-      console.log('[AI SDK] Stream finished, finishReason:', finishReason, 'toolCalls:', toolCalls.length)
+      // Stream finished
 
       // If no tool calls, we're done
       if (toolCalls.length === 0 || finishReason === 'stop') {
-        console.log('[AI SDK] No more tool calls, finishing')
+        // No more tool calls, finishing
         yield { type: 'finish', text: assistantContent, finishReason: finishReason || 'stop' }
         return
       }
 
-      console.log('[AI SDK] Executing', toolCalls.length, 'tool calls')
+      // Executing tool calls
 
       // Add assistant message with tool calls
       conversationMessages.push({

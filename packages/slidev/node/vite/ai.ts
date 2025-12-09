@@ -108,7 +108,7 @@ export function createAIPlugin(options: ResolvedSlidevOptions): Plugin {
     try {
       parser.prettifySlide(slide.source)
       await parser.save(data.markdownFiles[slide.source.filepath])
-      console.log(`[AI] Updated slide ${slideNumber} content`)
+      // Slide updated successfully
       return { success: true, message: `Slide ${slideNumber} has been updated successfully.` }
     }
     catch (error) {
@@ -207,7 +207,7 @@ export function createAIPlugin(options: ResolvedSlidevOptions): Plugin {
 
             // Tool action handler - executes action and returns result
             const onToolAction = async (action: ToolAction): Promise<ToolActionResult> => {
-              console.log('[AI] Tool action:', action.type, action)
+              // Tool action received
 
               switch (action.type) {
                 case 'getSlideContent': {
@@ -228,8 +228,8 @@ export function createAIPlugin(options: ResolvedSlidevOptions): Plugin {
                 case 'insertSlide': {
                   // TODO: Implement insert slide
                   const position = action.position as number
-                  const content = action.content as string
-                  console.log('[AI] Insert slide at position:', position, 'content:', content.slice(0, 100))
+                  const _content = action.content as string
+                  void _content // Will be used when implementation is complete
                   return {
                     success: true,
                     message: `New slide has been inserted at position ${position}. (Note: Full implementation pending)`,
@@ -239,7 +239,7 @@ export function createAIPlugin(options: ResolvedSlidevOptions): Plugin {
                 case 'deleteSlide': {
                   // TODO: Implement delete slide
                   const slideNum = action.slideNumber as number
-                  console.log('[AI] Delete slide:', slideNum)
+                  // Delete slide (TODO)
                   return {
                     success: true,
                     message: `Slide ${slideNum} has been deleted. (Note: Full implementation pending)`,
@@ -294,13 +294,7 @@ export function createAIPlugin(options: ResolvedSlidevOptions): Plugin {
 
             const messages = toChatMessages(body.messages)
 
-            // Debug log
-            console.log('[AI] Request config:', {
-              provider,
-              baseURL: body.apiEndpoint,
-              model: body.model,
-              messagesCount: messages.length,
-            })
+            // Request config prepared
 
             // Stream chat with tool calling
             const stream = streamChat({

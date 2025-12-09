@@ -1,42 +1,35 @@
 ---
 theme: seriph
 background: https://cover.sli.dev
-title: Java编程入门教程
+title: Welcome to Slidev
 info: |
-  ## Java基础教程
-  从零开始学习Java编程语言
+  ## Slidev Starter Template
+  Presentation slides for developers.
 
-  适合初学者入门学习
+  Learn more at [Sli.dev](https://sli.dev)
 class: text-center
 transition: slide-left
 mdc: true
-duration: 40min
 ---
 
----
-theme: seriph
-background: https://cover.sli.dev
-title: Python编程入门教程
-info: |
-  ## Python基础教程
-  从零开始学习Python编程语言
-  
-  适合初学者入门学习
-class: text-center
-transition: slide-left
-mdc: true
-duration: 40min
+# Welcome to Slidev
 
----
-
-# Python编程入门
-
-## 从零开始学习Python
+Presentation slides for developers
 
 <div class="pt-12">
   <span @click="$slidev.nav.next" class="px-4 py-2 rounded cursor-pointer" hover="bg-white bg-opacity-10">
-    开始学习 <carbon:arrow-right class="inline"/>
+    Press Space for next page <carbon:arrow-right class="inline"/>
   </span>
+</div>
+
+<div class="abs-br m-6 flex gap-2">
+  <button @click="$slidev.nav.openInEditor()" title="Open in Editor" class="text-xl slidev-icon-btn opacity-50 !border-none !hover:text-white">
+    <carbon:edit />
+  </button>
+  <a href="https://github.com/slidevjs/slidev" target="_blank" alt="GitHub" title="Open in GitHub"
+    class="text-xl slidev-icon-btn opacity-50 !border-none !hover:text-white">
+    <carbon-logo-github />
+  </a>
 </div>
 
 ---

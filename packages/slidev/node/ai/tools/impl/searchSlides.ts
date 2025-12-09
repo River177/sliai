@@ -64,7 +64,9 @@ export class SearchSlidesTool implements ITool<SearchSlidesInput> {
     // Validate regex if provided
     if (data.regex) {
       try {
-        new RegExp(data.query)
+        // Test if the regex pattern is valid
+        const _testRegex = new RegExp(data.query)
+        void _testRegex // Suppress unused variable warning
       }
       catch {
         return { error: `Invalid regex pattern: ${data.query}` }

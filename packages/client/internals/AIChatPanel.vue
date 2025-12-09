@@ -261,7 +261,7 @@ function handleToolAction(toolCall: ToolCallInfo) {
     case 'deleteSlide':
       // 这些操作由后端处理，前端只显示工具调用状态
       // 不需要在这里 emit，后端会返回工具调用结果
-      console.log('[AI] Tool action handled by backend:', toolCall.name, args)
+      // Tool action handled by backend, frontend only displays status
       break
   }
 }

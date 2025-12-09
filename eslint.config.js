@@ -21,6 +21,8 @@ export default antfu({
     'vue/component-name-in-template-casing',
     'jsonc/sort-array-values',
     'pnpm/yaml-no-duplicate-catalog-item',
+    'no-console',
+    'no-new',
   )
   .override('antfu/pnpm/package-json', {
     ignores: [
