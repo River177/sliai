@@ -1,45 +1,65 @@
 ---
-# try also 'default' to start simple
 theme: seriph
-# random image from a curated Unsplash collection by Anthony
-# like them? see https://unsplash.com/collections/94734566/slidev
 background: https://cover.sli.dev
-# some information about your slides (markdown enabled)
-title: Welcome to Slidev
+title: Java编程入门教程
 info: |
-  ## Slidev Starter Template
-  Presentation slides for developers.
+  ## Java基础教程
+  从零开始学习Java编程语言
 
-  Learn more at [Sli.dev](https://sli.dev)
-# apply UnoCSS classes to the current slide
+  适合初学者入门学习
 class: text-center
-# https://sli.dev/features/drawing
-drawings:
-  persist: false
-# slide transition: https://sli.dev/guide/animations.html#slide-transitions
 transition: slide-left
-# enable MDC Syntax: https://sli.dev/features/mdc
 mdc: true
-# duration of the presentation
-duration: 35min
+duration: 40min
 ---
 
-# Welcome to Slidev
+---
+theme: seriph
+background: https://cover.sli.dev
+title: Python编程入门教程
+info: |
+  ## Python基础教程
+  从零开始学习Python编程语言
+  
+  适合初学者入门学习
+class: text-center
+transition: slide-left
+mdc: true
+duration: 40min
 
-Presentation slides for developers
+---
 
-<div @click="$slidev.nav.next" class="mt-12 py-1" hover:bg="white op-10">
-  Press Space for next page <carbon:arrow-right />
+# Python编程入门
+
+## 从零开始学习Python
+
+<div class="pt-12">
+  <span @click="$slidev.nav.next" class="px-4 py-2 rounded cursor-pointer" hover="bg-white bg-opacity-10">
+    开始学习 <carbon:arrow-right class="inline"/>
+  </span>
 </div>
 
-<div class="abs-br m-6 text-xl">
-  <button @click="$slidev.nav.openInEditor()" title="Open in Editor" class="slidev-icon-btn">
-    <carbon:edit />
-  </button>
-  <a href="https://github.com/slidevjs/slidev" target="_blank" class="slidev-icon-btn">
-    <carbon:logo-github />
-  </a>
-</div>
+---
+
+# 目录
+
+1. Java简介
+2. 开发环境搭建
+3. 基础语法
+4. 面向对象编程
+5. 常用类库
+6. 实战练习
+
+---
+
+# 1. Java简介
+
+## 什么是Java？
+
+- **跨平台** - "Write Once, Run Anywhere"
+- **面向对象** - 支持封装、继承、多态
+- **简单易学** - 语法类似C/C++，但更简洁
+- **广泛应用** - Web开发、移动应用、大数据等
 
 <!--
 The last comment block of each slide will be treated as slide notes. It will be visible and editable in Presenter Mode along with the slide. [Read more in the docs](https://sli.dev/guide/syntax.html#notes)

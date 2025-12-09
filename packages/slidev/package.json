@@ -48,6 +48,8 @@
     }
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "catalog:",
+    "@ai-sdk/openai": "catalog:",
     "@antfu/ni": "catalog:prod",
     "@antfu/utils": "catalog:frontend",
     "@iconify-json/carbon": "catalog:icons",
@@ -64,6 +66,7 @@
     "@unocss/reset": "catalog:frontend",
     "@vitejs/plugin-vue": "catalog:prod",
     "@vitejs/plugin-vue-jsx": "catalog:prod",
+    "ai": "catalog:",
     "ansis": "catalog:prod",
     "chokidar": "catalog:prod",
     "cli-progress": "catalog:prod",
@@ -117,7 +120,8 @@
     "vitefu": "catalog:dev",
     "vue": "catalog:frontend",
     "yaml": "catalog:prod",
-    "yargs": "catalog:prod"
+    "yargs": "catalog:prod",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@hedgedoc/markdown-it-plugins": "catalog:prod",

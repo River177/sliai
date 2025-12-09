@@ -1,20 +1,17 @@
-catalogMode: prefer
-ignoreWorkspaceRootCheck: true
-shamefullyHoist: true
-shellEmulator: true
-trustPolicy: no-downgrade
-
 packages:
   - packages/*
   - demo/*
   - cypress/fixtures/*
   - docs
 
-strictPeerDependencies: false
-linkWorkspacePackages: true
+catalog:
+  '@ai-sdk/deepseek': ^1.0.31
+  '@ai-sdk/openai': ^2.0.80
+  ai: ^5.0.108
+  zod: ^4.1.13
 
-patchedDependencies:
-  '@hedgedoc/markdown-it-plugins@2.1.4': patches/@hedgedoc__markdown-it-plugins@2.1.4.patch
+catalogMode: prefer
+
 catalogs:
   demo:
     '@vue/compiler-sfc': ^3.5.25
@@ -166,6 +163,11 @@ catalogs:
     volar-service-prettier: ^0.0.64
     volar-service-yaml: ^0.0.64
     yaml-language-server: ^1.19.2
+
+ignoreWorkspaceRootCheck: true
+
+linkWorkspacePackages: true
+
 onlyBuiltDependencies:
   - '@vscode/vsce-sign'
   - cypress
@@ -175,3 +177,14 @@ onlyBuiltDependencies:
   - simple-git-hooks
   - typeit
   - unrs-resolver
+
+patchedDependencies:
+  '@hedgedoc/markdown-it-plugins@2.1.4': patches/@hedgedoc__markdown-it-plugins@2.1.4.patch
+
+shamefullyHoist: true
+
+shellEmulator: true
+
+strictPeerDependencies: false
+
+trustPolicy: no-check

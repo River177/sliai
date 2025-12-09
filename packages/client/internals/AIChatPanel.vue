@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { AIMessage } from '../state/ai'
-import { nextTick, ref, watch } from 'vue'
+import type { AIMessage, ToolCallInfo } from '../state/ai'
+import { nextTick, reactive, ref, watch } from 'vue'
 import { useNav } from '../composables/useNav'
 import { useDynamicSlideInfo } from '../composables/useSlideInfo'
 import {
@@ -17,19 +17,36 @@ import {
   showAIConfigDialog,
   streamingResponse,
   switchConversation,
+  ToolCallStatus,
 } from '../state/ai'
+import AIToolCall from './AIToolCall.vue'
 import IconButton from './IconButton.vue'
 
 const emit = defineEmits<{
   (e: 'applyContent', content: string): void
 }>()
 
-const { currentSlideNo } = useNav()
+const { currentSlideNo, total: totalSlides } = useNav()
 const { info } = useDynamicSlideInfo(currentSlideNo)
 
 const inputMessage = ref('')
 const messagesContainer = ref<HTMLDivElement>()
 const showHistory = ref(false)
+
+// Track expanded tool calls
+const expandedToolCalls = reactive<Set<string>>(new Set())
+
+function toggleToolCall(toolCallId: string) {
+  if (expandedToolCalls.has(toolCallId)) {
+    expandedToolCalls.delete(toolCallId)
+  }
+  else {
+    expandedToolCalls.add(toolCallId)
+  }
+}
+
+// Current pending tool calls for streaming display
+const pendingToolCalls = ref<ToolCallInfo[]>([])
 
 // 自动滚动到底部
 function scrollToBottom() {
@@ -42,22 +59,20 @@ function scrollToBottom() {
 
 watch([aiMessages, streamingResponse], scrollToBottom, { deep: true })
 
-// 构建系统提示
-function buildSystemPrompt(): string {
+// Build slide context for tool calling
+function buildSlideContext() {
   const currentContent = info.value?.source?.contentRaw || ''
   const frontmatter = info.value?.frontmatterRaw || ''
 
-  return `You are an AI assistant helping to create and edit Slidev presentation slides.
-Current slide content:
-\`\`\`markdown
-${frontmatter ? `---\n${frontmatter}\n---\n\n` : ''}${currentContent}
-\`\`\`
-
-Help the user modify or improve their slide content. When providing new slide content, wrap it in a markdown code block with \`\`\`markdown.
-Be concise and focus on the slide content.`
+  return {
+    currentSlideNo: currentSlideNo.value,
+    totalSlides: totalSlides.value,
+    currentSlideContent: currentContent,
+    currentSlideFrontmatter: frontmatter,
+  }
 }
 
-// 发送消息到 AI
+// 发送消息到 AI（使用 Vercel AI SDK 流式响应）
 async function sendMessage() {
   if (!inputMessage.value.trim() || aiLoading.value)
     return
@@ -72,15 +87,16 @@ async function sendMessage() {
   inputMessage.value = ''
   aiLoading.value = true
   streamingResponse.value = ''
+  pendingToolCalls.value = []
 
   try {
-    // 构建消息列表
-    const messages = [
-      { role: 'system', content: buildSystemPrompt() },
-      ...aiMessages.value.map(m => ({ role: m.role, content: m.content })),
-    ]
+    // 构建消息列表（不包含系统提示，由后端处理）
+    const messages = aiMessages.value.map(m => ({
+      role: m.role,
+      content: m.content,
+    }))
 
-    // 通过后端代理调用 AI API（避免 CORS 问题）
+    // 通过后端代理调用 AI API（使用 Vercel AI SDK）
     const response = await fetch('/__slidev/ai/chat', {
       method: 'POST',
       headers: {
@@ -93,7 +109,8 @@ async function sendMessage() {
         model: aiConfig.value.model,
         stream: true,
         temperature: aiConfig.value.temperature,
-        maxTokens: aiConfig.value.maxTokens,
+        maxSteps: 5,
+        context: buildSlideContext(),
       }),
     })
 
@@ -110,6 +127,7 @@ async function sendMessage() {
     }
 
     let fullContent = ''
+    const toolCalls: ToolCallInfo[] = []
 
     while (true) {
       const { done, value } = await reader.read()
@@ -126,12 +144,11 @@ async function sendMessage() {
             continue
 
           try {
-            const parsed = JSON.parse(data)
-            const content = parsed.choices?.[0]?.delta?.content || ''
-            if (content) {
-              fullContent += content
+            const event = JSON.parse(data)
+            handleStreamEvent(event, toolCalls, (text) => {
+              fullContent += text
               streamingResponse.value = fullContent
-            }
+            })
           }
           catch {
             // Ignore parse errors for malformed chunks
@@ -140,17 +157,112 @@ async function sendMessage() {
       }
     }
 
-    // 添加助手消息
-    addAssistantMessage(fullContent)
+    // 添加助手消息（包含工具调用信息）
+    addAssistantMessage(fullContent, toolCalls.length > 0 ? toolCalls : undefined)
     streamingResponse.value = ''
+    pendingToolCalls.value = []
   }
   catch (error) {
     console.error('AI request failed:', error)
     addAssistantMessage(`Error: ${error instanceof Error ? error.message : 'Request failed'}`)
     streamingResponse.value = ''
+    pendingToolCalls.value = []
   }
   finally {
     aiLoading.value = false
+  }
+}
+
+// 处理流式事件
+function handleStreamEvent(
+  event: {
+    type: string
+    textDelta?: string
+    toolCall?: {
+      type: string
+      toolCallId: string
+      toolName: string
+      args?: Record<string, unknown>
+      result?: unknown
+      error?: string
+    }
+    text?: string
+    finishReason?: string
+    error?: string
+  },
+  toolCalls: ToolCallInfo[],
+  onText: (text: string) => void,
+) {
+  switch (event.type) {
+    case 'text-delta':
+      if (event.textDelta) {
+        onText(event.textDelta)
+      }
+      break
+
+    case 'tool-call':
+      if (event.toolCall) {
+        const { toolCall } = event
+        if (toolCall.type === 'tool-call-start') {
+          // 新的工具调用开始
+          const newToolCall: ToolCallInfo = {
+            id: toolCall.toolCallId,
+            name: toolCall.toolName,
+            arguments: toolCall.args || {},
+            status: ToolCallStatus.Running,
+            startTime: Date.now(),
+          }
+          toolCalls.push(newToolCall)
+          pendingToolCalls.value = [...toolCalls]
+
+          // 处理工具动作（如果需要前端执行）
+          handleToolAction(newToolCall)
+        }
+        else if (toolCall.type === 'tool-call-result') {
+          // 工具调用完成
+          const existingCall = toolCalls.find(tc => tc.id === toolCall.toolCallId)
+          if (existingCall) {
+            existingCall.status = toolCall.error ? ToolCallStatus.Error : ToolCallStatus.Success
+            existingCall.result = toolCall.result ? JSON.stringify(toolCall.result, null, 2) : undefined
+            existingCall.error = toolCall.error
+            existingCall.endTime = Date.now()
+            pendingToolCalls.value = [...toolCalls]
+          }
+        }
+      }
+      break
+
+    case 'error':
+      console.error('Stream error:', event.error)
+      break
+
+    case 'finish':
+      // 流结束
+      break
+  }
+}
+
+// 处理工具动作（前端执行）
+// 注意：大部分工具调用由后端处理，前端只处理导航等 UI 相关操作
+function handleToolAction(toolCall: ToolCallInfo) {
+  const args = toolCall.arguments as Record<string, unknown>
+
+  switch (toolCall.name) {
+    case 'navigateToSlide':
+      // 导航到指定幻灯片
+      if (typeof args.slideNumber === 'number') {
+        // 使用 Vue Router 或 Slidev 导航
+        window.location.hash = `/${args.slideNumber}`
+      }
+      break
+
+    case 'updateSlideContent':
+    case 'insertSlide':
+    case 'deleteSlide':
+      // 这些操作由后端处理，前端只显示工具调用状态
+      // 不需要在这里 emit，后端会返回工具调用结果
+      console.log('[AI] Tool action handled by backend:', toolCall.name, args)
+      break
   }
 }
 
@@ -244,28 +356,75 @@ function handleKeydown(e: KeyboardEvent) {
         </div>
       </template>
 
-      <div
-        v-for="(message, index) in aiMessages"
-        :key="index"
-        class="flex flex-col"
-        :class="message.role === 'user' ? 'items-end' : 'items-start'"
-      >
+      <template v-for="(message, index) in aiMessages" :key="index">
+        <!-- User message -->
         <div
-          class="max-w-[85%] rounded-lg px-3 py-2 text-sm"
-          :class="message.role === 'user'
-            ? 'bg-primary text-white'
-            : 'bg-gray-100 dark:bg-gray-800'"
+          v-if="message.role === 'user'"
+          class="flex flex-col items-end"
         >
-          <div class="whitespace-pre-wrap break-words" v-text="message.content" />
+          <div class="max-w-[85%] rounded-lg px-3 py-2 text-sm bg-primary text-white">
+            <div class="whitespace-pre-wrap break-words" v-text="message.content" />
+          </div>
         </div>
-        <div v-if="message.role === 'assistant' && extractMarkdownContent(message.content)" class="mt-1">
-          <button
-            class="text-xs text-primary hover:underline"
-            @click="applyContent(message)"
+
+        <!-- Assistant message -->
+        <div
+          v-else-if="message.role === 'assistant'"
+          class="flex flex-col items-start space-y-2"
+        >
+          <!-- Tool calls visualization -->
+          <div v-if="message.toolCalls?.length" class="w-full max-w-[90%] space-y-1">
+            <AIToolCall
+              v-for="toolCall in message.toolCalls"
+              :key="toolCall.id"
+              :tool-call="toolCall"
+              :expanded="expandedToolCalls.has(toolCall.id)"
+              @toggle="toggleToolCall(toolCall.id)"
+            />
+          </div>
+
+          <!-- Message content -->
+          <div
+            v-if="message.content"
+            class="max-w-[85%] rounded-lg px-3 py-2 text-sm bg-gray-100 dark:bg-gray-800"
           >
-            Apply to slide
-          </button>
+            <div class="whitespace-pre-wrap break-words" v-text="message.content" />
+          </div>
+
+          <!-- Apply button -->
+          <div v-if="extractMarkdownContent(message.content)" class="ml-1">
+            <button
+              class="text-xs text-primary hover:underline"
+              @click="applyContent(message)"
+            >
+              Apply to slide
+            </button>
+          </div>
         </div>
+
+        <!-- Tool result message (usually hidden, but can show if needed) -->
+        <div
+          v-else-if="message.role === 'tool'"
+          class="flex flex-col items-start"
+        >
+          <div class="max-w-[85%] rounded-lg px-3 py-2 text-sm bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
+            <div class="text-xs text-blue-500 mb-1">
+              Tool Result
+            </div>
+            <div class="whitespace-pre-wrap break-words text-xs" v-text="message.content" />
+          </div>
+        </div>
+      </template>
+
+      <!-- Pending tool calls during streaming -->
+      <div v-if="pendingToolCalls.length > 0" class="w-full space-y-1">
+        <AIToolCall
+          v-for="toolCall in pendingToolCalls"
+          :key="toolCall.id"
+          :tool-call="toolCall"
+          :expanded="expandedToolCalls.has(toolCall.id)"
+          @toggle="toggleToolCall(toolCall.id)"
+        />
       </div>
 
       <!-- Streaming response -->

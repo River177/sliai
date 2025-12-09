@@ -93,13 +93,41 @@ export const availableModels = computed(() => {
 })
 
 /**
+ * Tool call status
+ */
+export enum ToolCallStatus {
+  Pending = 'pending',
+  Running = 'running',
+  Success = 'success',
+  Error = 'error',
+}
+
+/**
+ * Tool call information for visualization
+ */
+export interface ToolCallInfo {
+  id: string
+  name: string
+  arguments: Record<string, unknown>
+  status: ToolCallStatus
+  result?: string
+  error?: string
+  startTime: number
+  endTime?: number
+}
+
+/**
  * AI chat message
  */
 export interface AIMessage {
   id: string
-  role: 'user' | 'assistant' | 'system'
+  role: 'user' | 'assistant' | 'system' | 'tool'
   content: string
   timestamp: number
+  /** Tool calls made by assistant */
+  toolCalls?: ToolCallInfo[]
+  /** Tool call ID if this is a tool result message */
+  toolCallId?: string
 }
 
 /**
@@ -282,7 +310,7 @@ export function addUserMessage(content: string): AIMessage {
 /**
  * Add an assistant message to current conversation
  */
-export function addAssistantMessage(content: string): AIMessage {
+export function addAssistantMessage(content: string, toolCalls?: ToolCallInfo[]): AIMessage {
   ensureActiveConversation()
 
   const message: AIMessage = {
@@ -290,6 +318,7 @@ export function addAssistantMessage(content: string): AIMessage {
     role: 'assistant',
     content,
     timestamp: Date.now(),
+    toolCalls,
   }
 
   const conv = activeConversation.value
@@ -299,6 +328,63 @@ export function addAssistantMessage(content: string): AIMessage {
   }
 
   return message
+}
+
+/**
+ * Add a tool result message to current conversation
+ */
+export function addToolResultMessage(toolCallId: string, content: string): AIMessage {
+  ensureActiveConversation()
+
+  const message: AIMessage = {
+    id: generateId('msg'),
+    role: 'tool',
+    content,
+    timestamp: Date.now(),
+    toolCallId,
+  }
+
+  const conv = activeConversation.value
+  if (conv) {
+    conv.messages.push(message)
+    conv.updatedAt = Date.now()
+  }
+
+  return message
+}
+
+/**
+ * Update tool call status in the last assistant message
+ */
+export function updateToolCallStatus(
+  toolCallId: string,
+  status: ToolCallStatus,
+  result?: string,
+  error?: string,
+): void {
+  const conv = activeConversation.value
+  if (!conv)
+    return
+
+  // Find the message containing this tool call
+  for (let i = conv.messages.length - 1; i >= 0; i--) {
+    const msg = conv.messages[i]
+    if (msg.role === 'assistant' && msg.toolCalls) {
+      const toolCall = msg.toolCalls.find(tc => tc.id === toolCallId)
+      if (toolCall) {
+        toolCall.status = status
+        if (result !== undefined)
+          toolCall.result = result
+        if (error !== undefined)
+          toolCall.error = error
+        if (status === ToolCallStatus.Success || status === ToolCallStatus.Error) {
+          toolCall.endTime = Date.now()
+        }
+        conv.updatedAt = Date.now()
+        break
+      }
+    }
+  }
 }
 
 /**
